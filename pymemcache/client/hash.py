@@ -414,8 +414,15 @@ class HashClient:
 
     get_multi = get_many
 
-    def gets(self, key, *args, **kwargs):
-        return self._run_cmd("gets", key, None, *args, **kwargs)
+    def gets(self, key, default=None, cas_default=None, **kwargs):
+        return self._run_cmd(
+            "gets",
+            key,
+            (default, cas_default),
+            default=default,
+            cas_default=cas_default,
+            **kwargs,
+        )
 
     def gets_many(self, keys, *args, **kwargs):
         return self.get_many(keys, gets=True, *args, **kwargs)
