@@ -561,3 +561,71 @@ class TestHashClient(ClientTestMixin, unittest.TestCase):
             client.remove_server(server, server[-1])
 
     # TODO: Test failover logic
+
+
+@pytest.mark.unit()
+@pytest.mark.parametrize("use_pooling", [False, True])
+@pytest.mark.parametrize(
+    "defaults", [{}, {"default": "missing", "cas_default": b"no-cas"}]
+)
+@pytest.mark.parametrize("failure", ["no_servers", "connection_error", "retry_backoff"])
+def test_gets_fallback_defaults(use_pooling, defaults, failure):
+    expected = (defaults.get("default"), defaults.get("cas_default"))
+    if failure == "no_servers":
+        client = HashClient([], ignore_exc=True, use_pooling=use_pooling)
+        assert client.gets("key", **defaults) == expected
+        return
+
+    client = HashClient(
+        [("localhost", 11211)],
+        ignore_exc=True,
+        retry_timeout=60,
+        use_pooling=use_pooling,
+    )
+    underlying = next(iter(client.clients.values()))
+    with mock.patch.object(
+        underlying, "gets", side_effect=OSError("offline")
+    ) as command:
+        if failure == "retry_backoff":
+            client.gets("key", **defaults)
+        assert client.gets("key", **defaults) == expected
+        assert command.call_count == 1
+
+
+@pytest.mark.unit()
+@pytest.mark.parametrize("use_pooling", [False, True])
+def test_gets_fallback_does_not_suppress_errors(use_pooling):
+    client = HashClient([], ignore_exc=False, use_pooling=use_pooling)
+    with pytest.raises(MemcacheError):
+        client.gets("key")
+
+
+@pytest.mark.unit()
+@pytest.mark.parametrize("use_pooling", [False, True])
+@pytest.mark.parametrize(
+    "defaults", [{}, {"default": "missing", "cas_default": b"no-cas"}]
+)
+@pytest.mark.parametrize("found", [False, True])
+def test_gets_result_is_preserved(use_pooling, defaults, found):
+    client = HashClient(
+        [("localhost", 11211)], ignore_exc=True, use_pooling=use_pooling
+    )
+    underlying = next(iter(client.clients.values()))
+    connection = underlying.client_pool.get() if use_pooling else underlying
+    response = b"VALUE key 0 5 42\r\nvalue\r\nEND\r\n" if found else b"END\r\n"
+    connection.sock = MockSocket([response])
+    if use_pooling:
+        underlying.client_pool.release(connection)
+    expected = (
+        (b"value", b"42")
+        if found
+        else (defaults.get("default"), defaults.get("cas_default"))
+    )
+    assert client.gets("key", **defaults) == expected
+
+
+@pytest.mark.unit()
+@pytest.mark.parametrize("use_pooling", [False, True])
+def test_gets_positional_fallback_defaults(use_pooling):
+    client = HashClient([], ignore_exc=True, use_pooling=use_pooling)
+    assert client.gets("key", "missing", b"no-cas") == ("missing", b"no-cas")
