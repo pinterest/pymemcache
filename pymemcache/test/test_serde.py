@@ -144,3 +144,13 @@ def test_compressed_complex(serde):
     # test_subtype
     # Subclass of a native type will be restored as the same type
     check(serde, CustomInt(9223372036854775807), FLAG_PICKLE | FLAG_COMPRESSED)
+
+
+@pytest.mark.unit()
+def test_compressed_large_int():
+    # An int whose decimal form exceeds min_compress_len must still serialize.
+    serde = CompressedSerde(min_compress_len=49)
+    value = 10**100
+    serialized, flags = serde.serialize(b"key", value)
+    assert isinstance(serialized, bytes)
+    assert serde.deserialize(b"key", serialized, flags) == value
