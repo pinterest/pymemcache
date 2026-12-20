@@ -40,7 +40,9 @@ class RendezvousHash:
 
             if score > high_score:
                 (high_score, winner) = (score, node)
-            elif score == high_score:
-                (high_score, winner) = (score, max(str(node), str(winner)))
+            elif score == high_score and str(node) > str(winner):
+                # Break ties deterministically by node name, but return
+                # the node itself, which may not be a string.
+                winner = node
 
         return winner
