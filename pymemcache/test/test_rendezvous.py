@@ -201,3 +201,14 @@ def test_rendezvous_names():
 
     for i in range(10):
         assert "a" == rendezvous.get_node(i)
+
+@pytest.mark.unit()
+def test_rendezvous_collision_returns_node_not_its_name():
+    # On a tie the winning node itself must be returned, not str(node):
+    # nodes are not required to be strings.
+    rendezvous = RendezvousHash([1, 2, 3], hash_function=collide)
+    assert rendezvous.get_node("key") == 3
+
+    nodes = [("a.example", 11211), ("b.example", 11211)]
+    rendezvous = RendezvousHash(nodes, hash_function=collide)
+    assert rendezvous.get_node("key") == ("b.example", 11211)
