@@ -79,11 +79,14 @@ class FallbackClient:
         return None
 
     def get_many(self, keys):
+        results = {}
+        remaining = list(keys)
         for cache in self.caches:
-            result = cache.get_many(keys)
-            if result:
-                return result
-        return []
+            if not remaining:
+                break
+            results.update(cache.get_many(remaining))
+            remaining = [key for key in remaining if key not in results]
+        return results
 
     def gets(self, key):
         for cache in self.caches:
@@ -93,11 +96,14 @@ class FallbackClient:
         return None
 
     def gets_many(self, keys):
+        results = {}
+        remaining = list(keys)
         for cache in self.caches:
-            result = cache.gets_many(keys)
-            if result:
-                return result
-        return []
+            if not remaining:
+                break
+            results.update(cache.gets_many(remaining))
+            remaining = [key for key in remaining if key not in results]
+        return results
 
     def delete(self, key, noreply=True):
         self.caches[0].delete(key, noreply)
